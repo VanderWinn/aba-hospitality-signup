@@ -73,19 +73,19 @@ test('folder completion does not change the owner', () => {
   const data = store();
   const deps = { passwordHash: previewHash, store: data };
   const before = data.owners.map(function (row) { return row.company + ':' + row.ambassador; }).join('|');
-  const done = aba.ambassadorActivityAction_(body('recordFolderDelivery', { company: 'Northwind Cafe', actor: 'Casey Demo', completedOn: '2026-11-20' }), deps);
+  const done = aba.ambassadorActivityAction_(body('recordFolderDelivery', { company: 'Northwind Cafe', actor: 'Donny Nguyen', completedOn: '2026-11-20' }), deps);
   assert.equal(done.ok, true);
   assert.equal(data.owners.map(function (row) { return row.company + ':' + row.ambassador; }).join('|'), before);
   assert.equal(data.deliveries[0].status, 'Delivered');
-  assert.equal(data.deliveries[0].completedBy, 'Casey Demo');
-  assert.equal(data.deliveries[0].assignedTo, 'Casey Demo');
+  assert.equal(data.deliveries[0].completedBy, 'Donny Nguyen');
+  assert.equal(data.deliveries[0].assignedTo, 'Donny Nguyen');
   assert.equal(data.deliveries[0].ambassador || '', '');
   const blocked = aba.ambassadorActivityAction_(body('recordFolderDelivery', { company: 'Elm Goods', actor: 'Blake Placeholder' }), deps);
   assert.equal(blocked.ok, false);
   const reassigned = aba.ambassadorActivityAction_(body('reassignCompany', { company: 'Harbor & Co.', ambassador: 'Avery Sample', actor: 'Blake Placeholder' }), deps);
   assert.equal(reassigned.ok, false);
   assert.equal(data.owners[0].ambassador, 'Blake Placeholder');
-  const allowed = aba.ambassadorActivityAction_(body('reassignCompany', { company: 'Harbor & Co.', ambassador: 'Avery Sample', actor: 'Avery Sample' }), deps);
+  const allowed = aba.ambassadorActivityAction_(body('reassignCompany', { company: 'Harbor & Co.', ambassador: 'Avery Sample', actor: 'Donny Nguyen' }), deps);
   assert.equal(allowed.ok, true);
   assert.equal(data.owners[0].ambassador, 'Avery Sample');
 });
@@ -102,7 +102,7 @@ test('the folder ambassador follows the owner after a claim and a reassign', () 
   assert.equal(north.assignedTo, '');
   assert.equal(harbor.ambassador, 'Blake Placeholder');
   assert.equal(harbor.assignedTo, 'Casey Demo');
-  assert.equal(aba.ambassadorActivityAction_(body('reassignCompany', { company: 'Harbor & Co.', ambassador: 'Drew Fictitious', actor: 'Avery Sample' }), deps).ok, true);
+  assert.equal(aba.ambassadorActivityAction_(body('reassignCompany', { company: 'Harbor & Co.', ambassador: 'Drew Fictitious', actor: 'Donny Nguyen' }), deps).ok, true);
   read = aba.ambassadorActivityAction_(body('ambassadorActivity'), deps);
   harbor = read.deliveries.filter(function (row) { return row.company === 'Harbor & Co.'; })[0];
   assert.equal(harbor.ambassador, 'Drew Fictitious');
@@ -119,9 +119,45 @@ test('a live sheet with no role list rejects lead and folder writes', () => {
   assert.equal(folder.ok, false);
   assert.equal(data.owners[0].ambassador, 'Blake Placeholder');
   assert.equal(data.deliveries[0].status, 'Not started');
+  const byLead = aba.ambassadorActivityAction_(body('recordFolderDelivery', { company: 'Northwind Cafe', actor: 'Donny Nguyen', completedOn: '2026-11-20' }), deps);
+  assert.equal(byLead.ok, true);
+  assert.equal(data.owners[0].ambassador, 'Blake Placeholder');
   const read = aba.ambassadorActivityAction_(body('ambassadorActivity'), { passwordHash: previewHash, store: data });
   assert.equal(read.ok, true);
+  assert.equal(read.roles.committeeLeads.length, 1);
+  assert.equal(read.roles.committeeLeads[0], 'Donny Nguyen');
+  assert.equal(read.roles.folderTeam.length, 0);
   assert.equal(JSON.stringify(read).includes('email'), false);
+});
+
+test('the shared password plus a supplied lead name is trusted', () => {
+  const data = store();
+  const deps = { passwordHash: previewHash, store: data };
+  const spoofed = aba.ambassadorActivityAction_(body('recordFolderDelivery', { company: 'Northwind Cafe', actor: 'Donny Nguyen', completedOn: '2026-11-20' }), deps);
+  assert.equal(spoofed.ok, true);
+  assert.equal(data.deliveries[0].completedBy, 'Donny Nguyen');
+  const replaced = aba.ambassadorActivityAction_(body('recordFolderDelivery', { company: 'Elm Goods', actor: 'Casey Demo', completedOn: '2026-11-21' }), Object.assign({}, deps, {
+    resolveActor: function () { return 'Donny Nguyen'; }
+  }));
+  assert.equal(replaced.ok, true);
+  assert.equal(data.deliveries.filter(function (row) { return row.company === 'Elm Goods'; })[0].completedBy, 'Donny Nguyen');
+});
+
+test('a settings tab replaces the configured lead list', () => {
+  const data = store();
+  const deps = {
+    passwordHash: previewHash,
+    store: data,
+    spreadsheet: {
+      getSheetByName: function (title) {
+        if (title !== 'Ambassador Settings') return null;
+        return { getDataRange: function () { return { getValues: function () { return [['role', 'name'], ['committee lead', 'Avery Sample'], ['folder team', 'Casey Demo']]; } }; } };
+      }
+    }
+  };
+  assert.equal(aba.ambassadorActivityAction_(body('recordFolderDelivery', { company: 'Northwind Cafe', actor: 'Donny Nguyen' }), deps).ok, false);
+  assert.equal(aba.ambassadorActivityAction_(body('recordFolderDelivery', { company: 'Northwind Cafe', actor: 'Casey Demo', completedOn: '2026-11-20' }), deps).ok, true);
+  assert.equal(data.deliveries[0].completedBy, 'Casey Demo');
 });
 
 test('a wrong password is rejected', () => {

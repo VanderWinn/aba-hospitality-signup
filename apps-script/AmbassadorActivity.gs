@@ -1,16 +1,23 @@
 /**
  * Ambassador company ownership and folder deliveries.
- * AMBASSADOR_ROLE_LISTS is the working default. The shared portal password
- * cannot tell an ambassador, a committee lead, and the folder team apart.
- * A Settings tab named "Ambassador Settings" (columns: role, name) overrides
- * the default when it has rows. Names only. No emails.
+ * The shared portal password is the only login. It does not identify a person.
+ * resolveActor_ is the only place that turns a request into a name. A later
+ * per-person login replaces that function and leaves claim, reassign, and
+ * delivery logic alone.
+ *
+ * Role names are read from the Ambassador Settings tab when it has rows,
+ * otherwise from the AMBASSADOR_ROLE_LISTS script property (JSON), otherwise
+ * from the constant below. The folder team list is empty until names are added,
+ * so only a committee lead can record a completion. Names only. No emails.
  *
  * Not deployed with this change.
  */
 
+var AMBASSADOR_ROLES_PROPERTY = 'AMBASSADOR_ROLE_LISTS';
+
 var AMBASSADOR_ROLE_LISTS = {
-  committeeLeads: ['Avery Sample'],
-  folderTeam: ['Casey Demo', 'Drew Fictitious']
+  committeeLeads: ['Donny Nguyen'],
+  folderTeam: []
 };
 
 function ambassadorPasswordOk_(body, deps) {
@@ -25,6 +32,35 @@ function ambassadorPasswordOk_(body, deps) {
   return String(body && body.password || '') !== '' && body.password === expected;
 }
 
+function ambassadorRoleLists_(parsed) {
+  return {
+    committeeLeads: [].concat(parsed && parsed.committeeLeads || []),
+    folderTeam: [].concat(parsed && parsed.folderTeam || [])
+  };
+}
+
+function ambassadorConfiguredRoles_(deps) {
+  var raw = deps && deps.roleProperty;
+  if (raw == null) {
+    try {
+      if (typeof PropertiesService !== 'undefined') {
+        raw = PropertiesService.getScriptProperties().getProperty(AMBASSADOR_ROLES_PROPERTY);
+      }
+    } catch (err) {
+      raw = '';
+    }
+  }
+  if (raw) {
+    try {
+      var parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (parsed && (parsed.committeeLeads || parsed.folderTeam)) return ambassadorRoleLists_(parsed);
+    } catch (err2) {
+      raw = '';
+    }
+  }
+  return ambassadorRoleLists_(AMBASSADOR_ROLE_LISTS);
+}
+
 function ambassadorRoles_(deps) {
   if (deps && deps.roles) return deps.roles;
   var sheet = ambassadorSheet_(deps, 'Ambassador Settings', ['role', 'name'], true);
@@ -37,13 +73,20 @@ function ambassadorRoles_(deps) {
       if (role === 'committee lead' || role === 'committeelead') roles.committeeLeads.push(name);
       if (role === 'folder team' || role === 'folderteam') roles.folderTeam.push(name);
     });
-    return roles;
+    if (roles.committeeLeads.length || roles.folderTeam.length) return roles;
   }
-  if (deps && deps.spreadsheet) return { committeeLeads: [], folderTeam: [] };
-  return {
-    committeeLeads: AMBASSADOR_ROLE_LISTS.committeeLeads.slice(),
-    folderTeam: AMBASSADOR_ROLE_LISTS.folderTeam.slice()
-  };
+  return ambassadorConfiguredRoles_(deps);
+}
+
+function resolveActor_(body, deps) {
+  if (deps && typeof deps.resolveActor === 'function') return String(deps.resolveActor(body) || '').trim();
+  return String((body && (body.actor || body.ambassador)) || '').trim();
+}
+
+function ambassadorMayRecord_(actor, roles) {
+  var team = (roles && roles.folderTeam) || [];
+  if (team.length) return team.indexOf(actor) !== -1;
+  return ((roles && roles.committeeLeads) || []).indexOf(actor) !== -1;
 }
 
 function ambassadorStore_(deps) {
@@ -117,7 +160,7 @@ function ambassadorSaveOwner_(deps, owner) {
 
 function ambassadorClaimUnlocked_(body, deps) {
   var company = String(body.company || '').trim();
-  var ambassador = String(body.ambassador || '').trim();
+  var ambassador = resolveActor_(body, deps);
   if (!company || !ambassador) return { ok: false, error: 'Choose a company and an ambassador.' };
   var owners = ambassadorOwners_(deps);
   for (var i = 0; i < owners.length; i++) {
@@ -167,8 +210,7 @@ function ambassadorDeliveryViews_(deps) {
 }
 
 function ambassadorReassignUnlocked_(body, deps) {
-  // actor is the name in the request. The shared password does not prove the caller is that person.
-  var actor = String(body.actor || '').trim();
+  var actor = resolveActor_(body, deps);
   var roles = ambassadorRoles_(deps);
   if (roles.committeeLeads.indexOf(actor) === -1) return { ok: false, error: 'Only a committee lead can reassign a company.' };
   var company = String(body.company || '').trim();
@@ -185,10 +227,9 @@ function ambassadorReassignUnlocked_(body, deps) {
 }
 
 function ambassadorDeliverUnlocked_(body, deps) {
-  // actor is the name in the request. The shared password does not prove the caller is that person.
-  var actor = String(body.actor || '').trim();
+  var actor = resolveActor_(body, deps);
   var roles = ambassadorRoles_(deps);
-  if (roles.folderTeam.indexOf(actor) === -1) return { ok: false, error: 'Only the folder delivery team can record a delivery.' };
+  if (!ambassadorMayRecord_(actor, roles)) return { ok: false, error: 'Only the committee lead can record a folder delivery until the folder team is named.' };
   var company = String(body.company || '').trim();
   var when = String(body.completedOn || '').trim() || new Date().toISOString().slice(0, 10);
   var store = ambassadorStore_(deps);
