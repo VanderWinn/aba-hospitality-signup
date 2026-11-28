@@ -1,0 +1,224 @@
+/**
+ * Ambassador company ownership and folder deliveries.
+ * AMBASSADOR_ROLE_LISTS is the working default. The shared portal password
+ * cannot tell an ambassador, a committee lead, and the folder team apart.
+ * A Settings tab named "Ambassador Settings" (columns: role, name) overrides
+ * the default when it has rows. Names only. No emails.
+ *
+ * Not deployed with this change.
+ */
+
+var AMBASSADOR_ROLE_LISTS = {
+  committeeLeads: ['Avery Sample'],
+  folderTeam: ['Casey Demo', 'Drew Fictitious']
+};
+
+function ambassadorPasswordOk_(body, deps) {
+  var expected = deps && deps.passwordHash;
+  if (expected == null && typeof portalPasswordStatus_ === 'function') {
+    return portalPasswordStatus_(body && body.password, (function () {
+      try { return PropertiesService.getScriptProperties().getProperty(PORTAL_PASSWORD_KEY); }
+      catch (err) { return ''; }
+    })()) === 'ok';
+  }
+  if (typeof portalPasswordStatus_ === 'function') return portalPasswordStatus_(body && body.password, expected) === 'ok';
+  return String(body && body.password || '') !== '' && body.password === expected;
+}
+
+function ambassadorRoles_(deps) {
+  if (deps && deps.roles) return deps.roles;
+  var sheet = ambassadorSheet_(deps, 'Ambassador Settings', ['role', 'name'], true);
+  if (sheet) {
+    var roles = { committeeLeads: [], folderTeam: [] };
+    ambassadorRows_(sheet).forEach(function (row) {
+      var role = String(row.role || '').toLowerCase();
+      var name = String(row.name || '').trim();
+      if (!name) return;
+      if (role === 'committee lead' || role === 'committeelead') roles.committeeLeads.push(name);
+      if (role === 'folder team' || role === 'folderteam') roles.folderTeam.push(name);
+    });
+    return roles;
+  }
+  if (deps && deps.spreadsheet) return { committeeLeads: [], folderTeam: [] };
+  return {
+    committeeLeads: AMBASSADOR_ROLE_LISTS.committeeLeads.slice(),
+    folderTeam: AMBASSADOR_ROLE_LISTS.folderTeam.slice()
+  };
+}
+
+function ambassadorStore_(deps) {
+  if (deps && deps.store) return deps.store;
+  return null;
+}
+
+function ambassadorSheet_(deps, title, headers, readOnly) {
+  var book = deps && deps.spreadsheet;
+  if (!book && typeof dashboardSpreadsheet_ === 'function') book = dashboardSpreadsheet_(deps);
+  if (!book) return null;
+  var sheet = book.getSheetByName(title);
+  if (sheet || readOnly) return sheet;
+  sheet = book.insertSheet(title);
+  sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+  return sheet;
+}
+
+function ambassadorRows_(sheet) {
+  if (!sheet) return [];
+  var values = sheet.getDataRange().getValues();
+  if (!values || values.length < 2) return [];
+  var headers = values[0].map(function (cell) { return String(cell || '').trim().toLowerCase().replace(/\s+/g, '_'); });
+  var rows = [];
+  for (var r = 1; r < values.length; r++) {
+    var row = { _row: r + 1 };
+    var empty = true;
+    headers.forEach(function (header, index) {
+      if (!header) return;
+      row[header] = values[r][index];
+      if (row[header] !== '' && row[header] != null) empty = false;
+    });
+    if (!empty) rows.push(row);
+  }
+  return rows;
+}
+
+function ambassadorAudit_(deps, actor, action, company, detail) {
+  var store = ambassadorStore_(deps);
+  var entry = { at: new Date().toISOString(), actor: actor || '', action: action, company: company || '', detail: detail || '' };
+  if (store) {
+    store.audit.push(entry);
+    return;
+  }
+  var sheet = ambassadorSheet_(deps, 'Ambassador Audit', ['at', 'actor', 'action', 'company', 'detail'], false);
+  if (sheet) sheet.appendRow([entry.at, entry.actor, entry.action, entry.company, entry.detail]);
+}
+
+function ambassadorOwners_(deps) {
+  var store = ambassadorStore_(deps);
+  if (store) return store.owners;
+  return ambassadorRows_(ambassadorSheet_(deps, 'Company Owners', ['company', 'ambassador', 'claimed_at'], true)).map(function (row) {
+    return { company: String(row.company || ''), ambassador: String(row.ambassador || ''), claimedAt: String(row.claimed_at || ''), _row: row._row };
+  });
+}
+
+function ambassadorSaveOwner_(deps, owner) {
+  var store = ambassadorStore_(deps);
+  if (store) {
+    var found = false;
+    store.owners.forEach(function (row) {
+      if (row.company === owner.company) { row.ambassador = owner.ambassador; found = true; }
+    });
+    if (!found) store.owners.push({ company: owner.company, ambassador: owner.ambassador, claimedAt: owner.claimedAt });
+    return;
+  }
+  var sheet = ambassadorSheet_(deps, 'Company Owners', ['company', 'ambassador', 'claimed_at'], false);
+  if (owner._row) sheet.getRange(owner._row, 2).setValue(owner.ambassador);
+  else sheet.appendRow([owner.company, owner.ambassador, owner.claimedAt]);
+}
+
+function ambassadorClaimUnlocked_(body, deps) {
+  var company = String(body.company || '').trim();
+  var ambassador = String(body.ambassador || '').trim();
+  if (!company || !ambassador) return { ok: false, error: 'Choose a company and an ambassador.' };
+  var owners = ambassadorOwners_(deps);
+  for (var i = 0; i < owners.length; i++) {
+    if (owners[i].company === company && owners[i].ambassador) {
+      return { ok: false, error: 'That company already has an owner.' };
+    }
+  }
+  ambassadorSaveOwner_(deps, { company: company, ambassador: ambassador, claimedAt: new Date().toISOString() });
+  ambassadorAudit_(deps, ambassador, 'claimCompany', company, ambassador);
+  return { ok: true };
+}
+
+function ambassadorReassignUnlocked_(body, deps) {
+  var actor = String(body.actor || '').trim();
+  var roles = ambassadorRoles_(deps);
+  if (roles.committeeLeads.indexOf(actor) === -1) return { ok: false, error: 'Only a committee lead can reassign a company.' };
+  var company = String(body.company || '').trim();
+  var ambassador = String(body.ambassador || '').trim();
+  var owners = ambassadorOwners_(deps);
+  var current = null;
+  owners.forEach(function (row) { if (row.company === company) current = row; });
+  if (!current) return { ok: false, error: 'That company is uncovered.' };
+  var previous = current.ambassador;
+  current.ambassador = ambassador;
+  ambassadorSaveOwner_(deps, current);
+  ambassadorAudit_(deps, actor, 'reassignCompany', company, previous + ' -> ' + ambassador);
+  return { ok: true };
+}
+
+function ambassadorDeliverUnlocked_(body, deps) {
+  var actor = String(body.actor || '').trim();
+  var roles = ambassadorRoles_(deps);
+  if (roles.folderTeam.indexOf(actor) === -1) return { ok: false, error: 'Only the folder delivery team can record a delivery.' };
+  var company = String(body.company || '').trim();
+  var when = String(body.completedOn || '').trim() || new Date().toISOString().slice(0, 10);
+  var store = ambassadorStore_(deps);
+  if (store) {
+    var row = null;
+    store.deliveries.forEach(function (item) { if (item.company === company) row = item; });
+    if (!row) {
+      row = { company: company, status: 'Not started', ambassador: '' };
+      store.deliveries.push(row);
+    }
+    row.status = 'Delivered';
+    row.completedOn = when;
+    row.completedBy = actor;
+    if (!row.ambassador) row.ambassador = actor;
+  } else {
+    var sheet = ambassadorSheet_(deps, 'Folder Deliveries', ['company', 'status', 'ambassador', 'completed_on', 'completed_by'], false);
+    var rows = ambassadorRows_(sheet);
+    var existing = null;
+    rows.forEach(function (item) { if (String(item.company || '') === company) existing = item; });
+    if (existing) {
+      sheet.getRange(existing._row, 2, 1, 4).setValues([['Delivered', existing.ambassador || actor, when, actor]]);
+    } else sheet.appendRow([company, 'Delivered', actor, when, actor]);
+  }
+  ambassadorAudit_(deps, actor, 'recordFolderDelivery', company, when);
+  return { ok: true };
+}
+
+function ambassadorActivityAction_(body, deps) {
+  deps = deps || {};
+  if (!ambassadorPasswordOk_(body, deps)) {
+    return { ok: false, status: 401, error: 'That password is not correct.' };
+  }
+  var action = body.action;
+  if (action === 'ambassadorActivity') {
+    return {
+      ok: true,
+      roles: ambassadorRoles_(deps),
+      owners: ambassadorOwners_(deps).map(function (row) {
+        return { company: row.company, ambassador: row.ambassador };
+      }),
+      deliveries: (ambassadorStore_(deps) ? ambassadorStore_(deps).deliveries : ambassadorRows_(ambassadorSheet_(deps, 'Folder Deliveries', [], true)).map(function (row) {
+        return { company: String(row.company || ''), status: String(row.status || ''), ambassador: String(row.ambassador || ''), completedOn: String(row.completed_on || ''), completedBy: String(row.completed_by || '') };
+      })),
+      roleNote: 'The shared portal password cannot distinguish ambassadors, committee leads, and the folder team. AMBASSADOR_ROLE_LISTS, or the Ambassador Settings tab, is the working list.'
+    };
+  }
+  var result = { ok: false, error: 'Could not lock the record. Try again.' };
+  var run = function () {
+    if (action === 'claimCompany') result = ambassadorClaimUnlocked_(body, deps);
+    else if (action === 'reassignCompany') result = ambassadorReassignUnlocked_(body, deps);
+    else if (action === 'recordFolderDelivery') result = ambassadorDeliverUnlocked_(body, deps);
+  };
+  if (deps.lock) {
+    var waited = deps.lock.waitLock();
+    if (waited && typeof waited.then === 'function') {
+      return waited.then(function () {
+        try { run(); return result; }
+        finally { deps.lock.releaseLock(); }
+      });
+    }
+    try { run(); } finally { deps.lock.releaseLock(); }
+    return result;
+  }
+  if (typeof withScriptLock_ === 'function') {
+    var locked = withScriptLock_(run);
+    if (!locked) return { ok: false, error: 'Could not lock the record. Try again.' };
+    return result;
+  }
+  run();
+  return result;
+}

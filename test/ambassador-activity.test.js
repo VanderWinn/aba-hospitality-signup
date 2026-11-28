@@ -1,0 +1,111 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const crypto = require('node:crypto');
+const test = require('node:test');
+
+const root = path.join(__dirname, '..');
+const previewPassword = 'preview-pass';
+const previewHash = crypto.createHash('sha256').update(previewPassword, 'utf8').digest('hex');
+
+function load() {
+  const context = {
+    Intl, Date, JSON, Math, Number, String, Object, Array, Error, isFinite, parseInt,
+    ABA_SHA256: function (text) {
+      return crypto.createHash('sha256').update(String(text), 'utf8').digest('hex');
+    }
+  };
+  context.globalThis = context;
+  vm.createContext(context);
+  vm.runInContext(fs.readFileSync(path.join(root, 'apps-script/PortalDashboard.gs'), 'utf8'), context, { filename: 'PortalDashboard.gs' });
+  vm.runInContext(fs.readFileSync(path.join(root, 'apps-script/AmbassadorActivity.gs'), 'utf8'), context, { filename: 'AmbassadorActivity.gs' });
+  return context;
+}
+
+const aba = load();
+
+function lock() {
+  var held = false;
+  var waiters = [];
+  return {
+    waitLock: function () {
+      return new Promise(function (resolve) {
+        if (!held) { held = true; resolve(); return; }
+        waiters.push(resolve);
+      });
+    },
+    releaseLock: function () {
+      var next = waiters.shift();
+      if (next) next();
+      else held = false;
+    }
+  };
+}
+
+function store() {
+  return {
+    owners: [{ company: 'Harbor & Co.', ambassador: 'Blake Placeholder', claimedAt: '2026-10-02' }],
+    deliveries: [{ company: 'Northwind Cafe', status: 'Not started', ambassador: '', completedOn: '', completedBy: '' }],
+    audit: []
+  };
+}
+
+function body(action, extra) {
+  return Object.assign({ action: action, password: previewPassword }, extra || {});
+}
+
+test('a second claim is rejected, including a concurrent attempt', async () => {
+  const data = store();
+  const shared = lock();
+  const deps = { passwordHash: previewHash, store: data, lock: shared };
+  const first = aba.ambassadorActivityAction_(body('claimCompany', { company: 'Northwind Cafe', ambassador: 'Avery Sample' }), deps);
+  const second = aba.ambassadorActivityAction_(body('claimCompany', { company: 'Northwind Cafe', ambassador: 'Blake Placeholder' }), deps);
+  const results = await Promise.all([first, second]);
+  assert.equal(results.filter(function (row) { return row.ok; }).length, 1);
+  assert.equal(results.filter(function (row) { return !row.ok; }).length, 1);
+  assert.equal(data.owners.filter(function (row) { return row.company === 'Northwind Cafe'; }).length, 1);
+  assert.equal(data.audit.filter(function (row) { return row.action === 'claimCompany'; }).length, 1);
+  assert.equal(JSON.stringify(data).includes('@'), false);
+});
+
+test('folder completion does not change the owner', () => {
+  const data = store();
+  const deps = { passwordHash: previewHash, store: data };
+  const before = data.owners.map(function (row) { return row.company + ':' + row.ambassador; }).join('|');
+  const done = aba.ambassadorActivityAction_(body('recordFolderDelivery', { company: 'Northwind Cafe', actor: 'Casey Demo', completedOn: '2026-11-20' }), deps);
+  assert.equal(done.ok, true);
+  assert.equal(data.owners.map(function (row) { return row.company + ':' + row.ambassador; }).join('|'), before);
+  assert.equal(data.deliveries[0].status, 'Delivered');
+  assert.equal(data.deliveries[0].completedBy, 'Casey Demo');
+  const blocked = aba.ambassadorActivityAction_(body('recordFolderDelivery', { company: 'Elm Goods', actor: 'Blake Placeholder' }), deps);
+  assert.equal(blocked.ok, false);
+  const reassigned = aba.ambassadorActivityAction_(body('reassignCompany', { company: 'Harbor & Co.', ambassador: 'Avery Sample', actor: 'Blake Placeholder' }), deps);
+  assert.equal(reassigned.ok, false);
+  assert.equal(data.owners[0].ambassador, 'Blake Placeholder');
+  const allowed = aba.ambassadorActivityAction_(body('reassignCompany', { company: 'Harbor & Co.', ambassador: 'Avery Sample', actor: 'Avery Sample' }), deps);
+  assert.equal(allowed.ok, true);
+  assert.equal(data.owners[0].ambassador, 'Avery Sample');
+});
+
+test('a live sheet with no role list rejects lead and folder writes', () => {
+  const data = store();
+  const deps = { passwordHash: previewHash, store: data, spreadsheet: { getSheetByName: function () { return null; } } };
+  const lead = aba.ambassadorActivityAction_(body('reassignCompany', { company: 'Harbor & Co.', ambassador: 'Casey Demo', actor: 'Avery Sample' }), deps);
+  const folder = aba.ambassadorActivityAction_(body('recordFolderDelivery', { company: 'Northwind Cafe', actor: 'Casey Demo' }), deps);
+  assert.equal(lead.ok, false);
+  assert.equal(folder.ok, false);
+  assert.equal(data.owners[0].ambassador, 'Blake Placeholder');
+  assert.equal(data.deliveries[0].status, 'Not started');
+  const read = aba.ambassadorActivityAction_(body('ambassadorActivity'), { passwordHash: previewHash, store: data });
+  assert.equal(read.ok, true);
+  assert.equal(JSON.stringify(read).includes('email'), false);
+});
+
+test('a wrong password is rejected', () => {
+  const data = store();
+  const denied = aba.ambassadorActivityAction_({ action: 'claimCompany', password: 'nope', company: 'Elm Goods', ambassador: 'Avery Sample' }, { passwordHash: previewHash, store: data });
+  assert.equal(denied.ok, false);
+  assert.equal(denied.status, 401);
+  assert.equal(data.owners.length, 1);
+});
