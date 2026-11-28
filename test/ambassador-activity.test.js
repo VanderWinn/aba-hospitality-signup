@@ -78,6 +78,8 @@ test('folder completion does not change the owner', () => {
   assert.equal(data.owners.map(function (row) { return row.company + ':' + row.ambassador; }).join('|'), before);
   assert.equal(data.deliveries[0].status, 'Delivered');
   assert.equal(data.deliveries[0].completedBy, 'Casey Demo');
+  assert.equal(data.deliveries[0].assignedTo, 'Casey Demo');
+  assert.equal(data.deliveries[0].ambassador || '', '');
   const blocked = aba.ambassadorActivityAction_(body('recordFolderDelivery', { company: 'Elm Goods', actor: 'Blake Placeholder' }), deps);
   assert.equal(blocked.ok, false);
   const reassigned = aba.ambassadorActivityAction_(body('reassignCompany', { company: 'Harbor & Co.', ambassador: 'Avery Sample', actor: 'Blake Placeholder' }), deps);
@@ -86,6 +88,26 @@ test('folder completion does not change the owner', () => {
   const allowed = aba.ambassadorActivityAction_(body('reassignCompany', { company: 'Harbor & Co.', ambassador: 'Avery Sample', actor: 'Avery Sample' }), deps);
   assert.equal(allowed.ok, true);
   assert.equal(data.owners[0].ambassador, 'Avery Sample');
+});
+
+test('the folder ambassador follows the owner after a claim and a reassign', () => {
+  const data = store();
+  data.deliveries.push({ company: 'Harbor & Co.', status: 'Assigned', assignedTo: 'Casey Demo', completedOn: '', completedBy: '' });
+  const deps = { passwordHash: previewHash, store: data };
+  assert.equal(aba.ambassadorActivityAction_(body('claimCompany', { company: 'Northwind Cafe', ambassador: 'Avery Sample' }), deps).ok, true);
+  let read = aba.ambassadorActivityAction_(body('ambassadorActivity'), deps);
+  const north = read.deliveries.filter(function (row) { return row.company === 'Northwind Cafe'; })[0];
+  let harbor = read.deliveries.filter(function (row) { return row.company === 'Harbor & Co.'; })[0];
+  assert.equal(north.ambassador, 'Avery Sample');
+  assert.equal(north.assignedTo, '');
+  assert.equal(harbor.ambassador, 'Blake Placeholder');
+  assert.equal(harbor.assignedTo, 'Casey Demo');
+  assert.equal(aba.ambassadorActivityAction_(body('reassignCompany', { company: 'Harbor & Co.', ambassador: 'Drew Fictitious', actor: 'Avery Sample' }), deps).ok, true);
+  read = aba.ambassadorActivityAction_(body('ambassadorActivity'), deps);
+  harbor = read.deliveries.filter(function (row) { return row.company === 'Harbor & Co.'; })[0];
+  assert.equal(harbor.ambassador, 'Drew Fictitious');
+  assert.equal(harbor.assignedTo, 'Casey Demo');
+  assert.equal(harbor.completedBy, '');
 });
 
 test('a live sheet with no role list rejects lead and folder writes', () => {

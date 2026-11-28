@@ -130,7 +130,44 @@ function ambassadorClaimUnlocked_(body, deps) {
   return { ok: true };
 }
 
+function ambassadorOwnerOf_(owners, company) {
+  var name = '';
+  (owners || []).forEach(function (row) {
+    if (row.company === company) name = row.ambassador || '';
+  });
+  return name;
+}
+
+function ambassadorDeliveryRows_(deps) {
+  var store = ambassadorStore_(deps);
+  if (store) return store.deliveries || [];
+  return ambassadorRows_(ambassadorSheet_(deps, 'Folder Deliveries', [], true)).map(function (row) {
+    return {
+      company: String(row.company || ''),
+      status: String(row.status || ''),
+      assignedTo: String(row.assigned_to || ''),
+      completedOn: String(row.completed_on || ''),
+      completedBy: String(row.completed_by || '')
+    };
+  });
+}
+
+function ambassadorDeliveryViews_(deps) {
+  var owners = ambassadorOwners_(deps);
+  return ambassadorDeliveryRows_(deps).map(function (row) {
+    return {
+      company: String(row.company || ''),
+      status: String(row.status || ''),
+      ambassador: ambassadorOwnerOf_(owners, String(row.company || '')),
+      assignedTo: String(row.assignedTo || ''),
+      completedOn: String(row.completedOn || ''),
+      completedBy: String(row.completedBy || '')
+    };
+  });
+}
+
 function ambassadorReassignUnlocked_(body, deps) {
+  // actor is the name in the request. The shared password does not prove the caller is that person.
   var actor = String(body.actor || '').trim();
   var roles = ambassadorRoles_(deps);
   if (roles.committeeLeads.indexOf(actor) === -1) return { ok: false, error: 'Only a committee lead can reassign a company.' };
@@ -148,6 +185,7 @@ function ambassadorReassignUnlocked_(body, deps) {
 }
 
 function ambassadorDeliverUnlocked_(body, deps) {
+  // actor is the name in the request. The shared password does not prove the caller is that person.
   var actor = String(body.actor || '').trim();
   var roles = ambassadorRoles_(deps);
   if (roles.folderTeam.indexOf(actor) === -1) return { ok: false, error: 'Only the folder delivery team can record a delivery.' };
@@ -158,20 +196,20 @@ function ambassadorDeliverUnlocked_(body, deps) {
     var row = null;
     store.deliveries.forEach(function (item) { if (item.company === company) row = item; });
     if (!row) {
-      row = { company: company, status: 'Not started', ambassador: '' };
+      row = { company: company, status: 'Not started', assignedTo: '', completedOn: '', completedBy: '' };
       store.deliveries.push(row);
     }
     row.status = 'Delivered';
     row.completedOn = when;
     row.completedBy = actor;
-    if (!row.ambassador) row.ambassador = actor;
+    if (!row.assignedTo) row.assignedTo = actor;
   } else {
-    var sheet = ambassadorSheet_(deps, 'Folder Deliveries', ['company', 'status', 'ambassador', 'completed_on', 'completed_by'], false);
+    var sheet = ambassadorSheet_(deps, 'Folder Deliveries', ['company', 'status', 'assigned_to', 'completed_on', 'completed_by'], false);
     var rows = ambassadorRows_(sheet);
     var existing = null;
     rows.forEach(function (item) { if (String(item.company || '') === company) existing = item; });
     if (existing) {
-      sheet.getRange(existing._row, 2, 1, 4).setValues([['Delivered', existing.ambassador || actor, when, actor]]);
+      sheet.getRange(existing._row, 2, 1, 4).setValues([['Delivered', existing.assigned_to || actor, when, actor]]);
     } else sheet.appendRow([company, 'Delivered', actor, when, actor]);
   }
   ambassadorAudit_(deps, actor, 'recordFolderDelivery', company, when);
@@ -191,9 +229,7 @@ function ambassadorActivityAction_(body, deps) {
       owners: ambassadorOwners_(deps).map(function (row) {
         return { company: row.company, ambassador: row.ambassador };
       }),
-      deliveries: (ambassadorStore_(deps) ? ambassadorStore_(deps).deliveries : ambassadorRows_(ambassadorSheet_(deps, 'Folder Deliveries', [], true)).map(function (row) {
-        return { company: String(row.company || ''), status: String(row.status || ''), ambassador: String(row.ambassador || ''), completedOn: String(row.completed_on || ''), completedBy: String(row.completed_by || '') };
-      })),
+      deliveries: ambassadorDeliveryViews_(deps),
       roleNote: 'The shared portal password cannot distinguish ambassadors, committee leads, and the folder team. AMBASSADOR_ROLE_LISTS, or the Ambassador Settings tab, is the working list.'
     };
   }
