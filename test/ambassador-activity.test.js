@@ -160,6 +160,36 @@ test('a settings tab replaces the configured lead list', () => {
   assert.equal(data.deliveries[0].completedBy, 'Casey Demo');
 });
 
+test('ambassadorActivity returns signups without email or phone', () => {
+  const data = store();
+  const read = aba.ambassadorActivityAction_(body('ambassadorActivity'), {
+    passwordHash: previewHash,
+    store: data,
+    signups: [{
+      name: 'Avery Sample',
+      email: 'hidden@example.com',
+      phone: '555-0100',
+      token: 'secret',
+      event: 'Lunch & Learn',
+      date: '2026-11-19',
+      task: 'Set-Up',
+      startTime: '11:00 AM',
+      endTime: '11:25 AM',
+      status: 'active'
+    }]
+  });
+  assert.equal(read.ok, true);
+  const packed = JSON.stringify(read);
+  assert.equal(packed.toLowerCase().includes('email'), false);
+  assert.equal(packed.includes('hidden@example.com'), false);
+  assert.equal(packed.includes('555-0100'), false);
+  assert.equal(packed.includes('secret'), false);
+  assert.equal(read.signups.length, 1);
+  assert.equal(read.signups[0].name, 'Avery Sample');
+  assert.equal(read.signups[0].role, 'Set-Up');
+  assert.equal(read.signups[0].email, undefined);
+});
+
 test('a wrong password is rejected', () => {
   const data = store();
   const denied = aba.ambassadorActivityAction_({ action: 'claimCompany', password: 'nope', company: 'Elm Goods', ambassador: 'Avery Sample' }, { passwordHash: previewHash, store: data });

@@ -257,6 +257,61 @@ function ambassadorDeliverUnlocked_(body, deps) {
   return { ok: true };
 }
 
+function ambassadorAsOf_(deps) {
+  if (deps && deps.today) return String(deps.today).slice(0, 10);
+  return new Date().toISOString().slice(0, 10);
+}
+
+function ambassadorPublicSignups_(deps) {
+  var rows = deps && deps.signups;
+  if (!rows && typeof readState_ === 'function') {
+    try { rows = readState_().signups; } catch (err) { rows = []; }
+  }
+  return (rows || []).map(function (row) {
+    return {
+      name: String(row.name || ''),
+      event: String(row.event || ''),
+      eventType: String(row.eventType || row.event || ''),
+      role: String(row.task || row.role || ''),
+      date: String(row.date || '').slice(0, 10),
+      start: String(row.startTime || row.start || ''),
+      end: String(row.endTime || row.end || ''),
+      status: String(row.status || '')
+    };
+  }).filter(function (row) { return row.name && row.date; });
+}
+
+function ambassadorCompanies_(deps) {
+  if (deps && deps.companies) {
+    return deps.companies.map(function (row) {
+      return { company: String(row.company || row || '') };
+    }).filter(function (row) { return row.company; });
+  }
+  var book = null;
+  try {
+    if (typeof dashboardSpreadsheet_ === 'function') book = dashboardSpreadsheet_(deps);
+  } catch (err) {
+    book = null;
+  }
+  if (!book || !book.getSheetByName || typeof portalCompanyNames_ !== 'function') return [];
+  var sheet = book.getSheetByName('Members') || book.getSheetByName('Membership Roster');
+  if (!sheet) return [];
+  return portalCompanyNames_(sheet).map(function (name) { return { company: name }; });
+}
+
+function ambassadorDirectory_(deps) {
+  var names = ambassadorCompanies_(deps);
+  var seen = {};
+  names.forEach(function (row) { seen[row.company] = true; });
+  ambassadorOwners_(deps).forEach(function (row) {
+    if (row.company && !seen[row.company]) {
+      seen[row.company] = true;
+      names.push({ company: row.company });
+    }
+  });
+  return names;
+}
+
 function ambassadorActivityAction_(body, deps) {
   deps = deps || {};
   if (!ambassadorPasswordOk_(body, deps)) {
@@ -266,11 +321,15 @@ function ambassadorActivityAction_(body, deps) {
   if (action === 'ambassadorActivity') {
     return {
       ok: true,
+      asOf: ambassadorAsOf_(deps),
       roles: ambassadorRoles_(deps),
+      signups: ambassadorPublicSignups_(deps),
+      companies: ambassadorDirectory_(deps),
       owners: ambassadorOwners_(deps).map(function (row) {
         return { company: row.company, ambassador: row.ambassador };
       }),
       deliveries: ambassadorDeliveryViews_(deps),
+      attendanceVerified: false,
       roleNote: 'The shared portal password cannot distinguish ambassadors, committee leads, and the folder team. AMBASSADOR_ROLE_LISTS, or the Ambassador Settings tab, is the working list.'
     };
   }
