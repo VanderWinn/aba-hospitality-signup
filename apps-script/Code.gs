@@ -413,6 +413,10 @@ function interpretPost_(raw, deps) {
       if (deps && deps.executiveDrilldown) return deps.executiveDrilldown(body);
       return executiveDrilldownAction_(body);
     }
+    if (body.action === 'ambassadorActivity' || body.action === 'claimCompany' || body.action === 'reassignCompany' || body.action === 'recordFolderDelivery') {
+      if (deps && deps.ambassador) return deps.ambassador(body);
+      return ambassadorActivityAction_(body, deps);
+    }
     return { ok: false, error: 'Invalid request.' };
   }
   return processPost_(body, deps);
