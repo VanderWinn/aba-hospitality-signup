@@ -190,6 +190,16 @@ test('ambassadorActivity returns signups without email or phone', () => {
   assert.equal(read.signups[0].email, undefined);
 });
 
+test('asOf calls a today function instead of stringifying it', () => {
+  const data = store();
+  const read = aba.ambassadorActivityAction_(body('ambassadorActivity'), {
+    passwordHash: previewHash,
+    store: data,
+    today: function () { return '2026-11-28'; }
+  });
+  assert.equal(read.asOf, '2026-11-28');
+});
+
 test('a wrong password is rejected', () => {
   const data = store();
   const denied = aba.ambassadorActivityAction_({ action: 'claimCompany', password: 'nope', company: 'Elm Goods', ambassador: 'Avery Sample' }, { passwordHash: previewHash, store: data });

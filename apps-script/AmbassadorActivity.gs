@@ -258,7 +258,7 @@ function ambassadorDeliverUnlocked_(body, deps) {
 }
 
 function ambassadorAsOf_(deps) {
-  if (deps && deps.today) return String(deps.today).slice(0, 10);
+  if (deps && deps.today) return String(typeof deps.today === 'function' ? deps.today() : deps.today).slice(0, 10);
   return new Date().toISOString().slice(0, 10);
 }
 
