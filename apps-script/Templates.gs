@@ -14,15 +14,15 @@ function abaTemplates_() {
     'Lunch & Learn': [
       { task: 'Drink Delivery', capacity: 1, dayOffset: -1, start: '2:00 PM', end: '3:00 PM', description: 'Pick up the drinks and deliver them to the venue.' },
       { task: 'Set-Up', capacity: 3, start: '11:00 AM', end: '11:25 AM', description: 'Arrange tables, chairs, signage, and the room before guests arrive, place items on the tables, and help the table sponsors get set up.' },
-      { task: 'Door Greeter', capacity: 1, start: '11:15 AM', end: '11:35 AM', description: 'Welcome guests at the entrance and direct them to sign-in.' },
-      { task: 'Sign-In Table', capacity: 3, start: '11:00 AM', end: '11:35 AM', description: 'Check guests in, hand out name tags, and collect contact details.' },
+      { task: 'Door Greeter', capacity: 1, start: '11:15 AM', end: '12:00 PM', description: 'Welcome guests at the entrance and direct them to sign-in.' },
+      { task: 'Sign-In Table', capacity: 3, start: '11:15 AM', end: '12:10 PM', description: 'Check guests in, hand out name tags, and collect contact details.' },
       { task: 'Food Table Host', capacity: 1, start: '11:00 AM', end: '1:15 PM', description: 'Manage the catered lunch table: set up with the caterer, keep it stocked and tidy, guide guests through the line, and handle trash during the event.' },
       { task: 'Clean-Up', capacity: 2, start: '1:00 PM', end: '1:20 PM', description: 'Clear tables, take out the trash, pack up supplies, and reset the room after the event.' }
     ],
     'Happy Hour': [
       { task: 'Set-Up', capacity: 3, start: '4:00 PM', end: '4:30 PM', description: 'Arrange the room, signage, and tables before guests arrive.' },
-      { task: 'Door Greeter', capacity: 1, start: '4:00 PM', end: '4:30 PM', description: 'Welcome guests at the entrance and direct them to sign-in.' },
-      { task: 'Sign-In Table', capacity: 1, start: '4:00 PM', end: '6:00 PM', description: 'Check guests in, hand out name tags, and collect contact details.' },
+      { task: 'Door Greeter', capacity: 1, start: '4:30 PM', end: '5:30 PM', description: 'Welcome guests at the entrance and direct them to sign-in.' },
+      { task: 'Sign-In Table', capacity: 1, start: '4:15 PM', end: '6:30 PM', description: 'Check guests in, hand out name tags, and collect contact details.' },
       { task: 'Networking Ambassador', capacity: 3, start: '4:30 PM', end: '6:30 PM', description: 'Mingle with guests, make introductions, and help new attendees feel welcome.' },
       { task: 'Clean-Up', capacity: 2, start: '6:30 PM', end: '7:00 PM', description: 'Clear tables, take out the trash, pack up supplies, and reset the room after the event.' }
     ]

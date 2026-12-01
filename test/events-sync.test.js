@@ -80,11 +80,17 @@ test('the listing adds only a new future event and leaves Dec 9 alone', () => {
   assert.equal(role('Set-Up').roleStart, '12:30 PM');
   assert.equal(role('Set-Up').roleEnd, '12:55 PM');
   assert.equal(role('Door Greeter').roleStart, '12:45 PM');
-  assert.equal(role('Sign-In Table').roleStart, '12:30 PM');
+  assert.equal(role('Door Greeter').roleEnd, '1:30 PM');
+  assert.equal(role('Sign-In Table').roleStart, '12:45 PM');
+  assert.equal(role('Sign-In Table').roleEnd, '1:40 PM');
   assert.equal(role('Food Table Host').roleEnd, '2:45 PM');
   assert.equal(role('Clean-Up').roleStart, '5:00 PM');
   assert.equal(role('Clean-Up').roleEnd, '5:20 PM');
   const usual = aba.expandEventSlots_(existing.find((event) => event.date === '2026-12-09' && event.type === 'Happy Hour'));
+  assert.equal(usual.find((item) => item.task === 'Door Greeter').roleStart, '4:30 PM');
+  assert.equal(usual.find((item) => item.task === 'Door Greeter').roleEnd, '5:30 PM');
+  assert.equal(usual.find((item) => item.task === 'Sign-In Table').roleStart, '4:15 PM');
+  assert.equal(usual.find((item) => item.task === 'Sign-In Table').roleEnd, '6:30 PM');
   assert.equal(usual.find((item) => item.task === 'Networking Ambassador').roleStart, '4:30 PM');
   assert.equal(usual.find((item) => item.task === 'Clean-Up').roleStart, '6:30 PM');
   assert.equal(usual.find((item) => item.task === 'Set-Up').roleStart, '4:00 PM');
