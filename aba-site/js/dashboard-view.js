@@ -350,7 +350,7 @@ function periodControl(view) {
 
   function docbar(view) {
     var docs = docsOf(view);
-    var signup = 'https://vanderwinn.github.io/aba-hospitality-signup/';
+    var signup = 'https://aba.vanderwinn.com/hospitality/';
     var pills = [
       { label: 'Handbook', href: docs.handbook, className: 'pill' },
       { label: 'Sign-up sheet', href: signup, className: 'pill' },

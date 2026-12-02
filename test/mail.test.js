@@ -78,15 +78,15 @@ test('a timed event is two hours in Eastern time and escapes calendar text', () 
   assert.equal(message.text.includes('Move or cancel'), false);
   assert.equal(message.html.includes('Move or cancel'), false);
   const unfolded = message.ics.replace(/\r\n /g, '');
-  assert.match(unfolded, /Change my spot: https:\/\/vanderwinn\.github\.io\/aba-hospitality-signup\/\?manage=/);
-  assert.match(unfolded, /Cancel my sign-up: https:\/\/vanderwinn\.github\.io\/aba-hospitality-signup\/\?cancel=/);
+  assert.match(unfolded, /Change my spot: https:\/\/aba\.vanderwinn\.com\/hospitality\/\?manage=/);
+  assert.match(unfolded, /Cancel my sign-up: https:\/\/aba\.vanderwinn\.com\/hospitality\/\?cancel=/);
   ['move', 'reminder'].forEach((kind) => {
     const note = aba.buildMessage_(signup, slot, kind);
     assert.match(note.html, />Change my spot</);
     assert.match(note.html, />Cancel my sign-up</);
     assert.equal(note.text.includes('Move or cancel'), false);
   });
-  assert.match(unfolded, /URL:https:\/\/vanderwinn\.github\.io\/aba-hospitality-signup\/\?cancel=/);
+  assert.match(unfolded, /URL:https:\/\/aba\.vanderwinn\.com\/hospitality\/\?cancel=/);
   const roleFile = aba.buildMessage_(signup, {
     event: 'Lunch & Learn',
     date: '2027-01-21',

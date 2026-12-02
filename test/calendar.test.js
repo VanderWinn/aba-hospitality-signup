@@ -76,9 +76,9 @@ test('a slot becomes one calendar event and a signup adds the guest once', () =>
   assert.equal(plan.location, 'Ada Hotel, 7415 River St SE, Ada');
   assert.match(plan.description, /Venue: Ada Hotel/);
   assert.match(plan.description, /Address: 7415 River St SE, Ada/);
-  assert.match(plan.description, /Sign-up sheet: https:\/\/vanderwinn\.github\.io\/aba-hospitality-signup\//);
-  assert.match(plan.description, /Change my spot: https:\/\/vanderwinn\.github\.io\/aba-hospitality-signup\/\?manage=/);
-  assert.match(plan.description, /Cancel my sign-up: https:\/\/vanderwinn\.github\.io\/aba-hospitality-signup\/\?cancel=/);
+  assert.match(plan.description, /Sign-up sheet: https:\/\/aba\.vanderwinn\.com\/hospitality\//);
+  assert.match(plan.description, /Change my spot: https:\/\/aba\.vanderwinn\.com\/hospitality\/\?manage=/);
+  assert.match(plan.description, /Cancel my sign-up: https:\/\/aba\.vanderwinn\.com\/hospitality\/\?cancel=/);
   assert.equal(plan.description.includes('Move or cancel'), false);
   assert.equal(plan.description.includes('ada.volunteer@example.com'), false);
   assert.equal(plan.start.getHours(), 16);

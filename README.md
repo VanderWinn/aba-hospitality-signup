@@ -4,7 +4,9 @@ Volunteer sign-up sheet for [Ada Business Association](https://github.com/Vander
 
 Anyone with the link can sign up. There is no account and no Google sign-in. The page shows names. Email addresses stay in a private Google Sheet.
 
-**Site:** https://vanderwinn.github.io/aba-hospitality-signup/
+**Site:** https://aba.vanderwinn.com/hospitality/
+
+GitHub Pages at https://vanderwinn.github.io/aba-hospitality-signup/ redirects there. The redirect keeps query parameters such as `?manage=` and `?cancel=` and any hash fragment. A meta refresh and a visible link cover browsers without JavaScript.
 
 The page loads the live sheet from the Apps Script web app. Past dates are marked closed. `data/seed.json` remains the Nov 17, 2026 copy (11 events, 59 tasks, 300 spots, 24 sign-ups) and is what the page shows if that web app cannot be reached.
 
@@ -12,8 +14,9 @@ Version 2 adds confirmation and reminder email, calendar files, and a private ch
 
 ## What is in this repo
 
-- `index.html`, `css/styles.css`, `js/app.js`, `js/catalog.js`, `js/config.js` — the sign-up sheet GitHub Pages publishes at the site root
-- `home/` — forwards the old portal addresses to https://vanderwinn.github.io/aba/ and https://vanderwinn.github.io/aba/dashboard/
+- `index.html` — the GitHub Pages redirect to https://aba.vanderwinn.com/hospitality/
+- `css/styles.css`, `js/app.js`, `js/catalog.js`, `js/config.js` — the sign-up sheet source. The live page is the site above
+- `home/` — forwards the old portal addresses to https://aba.vanderwinn.com/ and https://aba.vanderwinn.com/dashboard/
 - `aba-site/` — the board portal, ready to publish as its own repository at those addresses. `aba-site/index.html` is the login. `aba-site/dashboard/index.html` is the membership and events dashboard
 - `data/seed.json` — the preview data
 - `source/signupgenius-2026-11-17.json` — the SignUpGenius export the seed was built from
@@ -24,9 +27,9 @@ The spreadsheet already exists (`1wVRyW_PRfB-rgPB716lWkqQraBBnw1lXuPH5o2-4u74`).
 
 ## Membership and events dashboard
 
-`aba-site/dashboard/index.html` is a separate page from the portal login. It is the Concept 2b board view: member total, new members, net gain, gains versus losses, events held, attendance, and attendance by member or guest. Published from the `aba` repository, its address is https://vanderwinn.github.io/aba/dashboard/ and the login is https://vanderwinn.github.io/aba/.
+`aba-site/dashboard/index.html` is a separate page from the portal login. It is the Concept 2b board view: member total, new members, net gain, gains versus losses, events held, attendance, and attendance by member or guest. Its address is https://aba.vanderwinn.com/dashboard/ and the login is https://aba.vanderwinn.com/.
 
-The portal login links to it only after a board member enters the portal password. Opening the dashboard with no portal session returns to the login (`../index.html?next=dashboard`). After a correct password, that login continues to `dashboard/`. The public sign-up page does not link here. The old addresses `home/` and `home/dashboard.html` on this site forward to the new ones.
+The portal login links to it only after a board member enters the portal password. Opening the dashboard with no portal session returns to the login (`../index.html?next=dashboard`). After a correct password, that login continues to `dashboard/`. The public sign-up page does not link here. The old addresses `home/` and `home/dashboard.html` on this site forward to https://aba.vanderwinn.com/ and https://aba.vanderwinn.com/dashboard/.
 
 The page checks the same session the portal stores and the same SHA-256 hash in `aba-site/portal.json` (`PORTAL_PASSWORD_SHA256` on the script). It does not read a plaintext password from the repo.
 
