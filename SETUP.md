@@ -70,7 +70,7 @@ Run these once, in this order:
 5. Choose **installTriggers** and click **Run**. Approve sending email and managing triggers. You should see that the daily reminder is installed. Running it again does not add a second trigger.
 6. Click **Deploy → Manage deployments → pencil icon**. Set **Version** to **New version**. Click **Deploy**. The `/exec` URL stays the same, so `js/config.js` does not change.
 
-After that, a new sign-up emails the participant from the deploying account, with the display name Ada Business Association and reply-to donny@vanderwinn.com. The message includes the event, date, time, task, and location, a plain-text copy, an `.ics` file, and an Add to Google Calendar link. The private change/cancel link is `https://vanderwinn.github.io/aba-hospitality-signup/?manage=` plus that row's token. Seed rows have no email, so they are not emailed.
+After that, a new sign-up emails the participant from the deploying account, with the display name Ada Business Association and reply-to donny@vanderwinn.com. The message includes the event, date, time, task, and location, a plain-text copy, an `.ics` file, and an Add to Google Calendar link. The private change/cancel link is `https://aba.vanderwinn.com/hospitality/?manage=` plus that row's token. Seed rows have no email, so they are not emailed.
 
 Reminder rule: around 9:00 AM Eastern, the script emails each active sign-up that has an email when the event date is exactly two Eastern calendar days away, and only if that row has not already been reminded. A move clears the reminder mark so the new date can get its own reminder. Cancelled rows are skipped and no longer fill a spot.
 

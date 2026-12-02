@@ -367,10 +367,9 @@ test('the mock web app follows redirects, hides emails, and refuses a second cla
 
     const page = await fetch(server.url);
     const html = await page.text();
-    assert.match(html, /<title>Hospitality Sign-Up<\/title>/);
-    assert.match(html, /<h1>Hospitality Sign-Up<\/h1>/);
-    assert.match(html, /Thank you for generously giving your time\. Your support helps make every ABA event a welcoming and successful experience for our members and guests\./);
-    assert.match(html, /js\/config\.js/);
+    assert.match(html, /window\.location\.replace\('https:\/\/aba\.vanderwinn\.com\/hospitality\/' \+ window\.location\.search \+ window\.location\.hash\)/);
+    assert.match(html, /http-equiv="refresh" content="0; url=https:\/\/aba\.vanderwinn\.com\/hospitality\/"/);
+    assert.match(html, /href="https:\/\/aba\.vanderwinn\.com\/hospitality\/"/);
 
     async function post(body) {
       const response = await fetch(server.exec, {

@@ -15,7 +15,7 @@
 
 var ABA_MAIL_NAME = 'Ada Business Association';
 var ABA_MAIL_REPLY_TO = 'donny@vanderwinn.com';
-var ABA_SITE_URL = 'https://vanderwinn.github.io/aba-hospitality-signup/';
+var ABA_SITE_URL = 'https://aba.vanderwinn.com/hospitality/';
 var ABA_CALENDAR_TZ = 'America/New_York';
 var ABA_EVENT_MINUTES = 120;
 

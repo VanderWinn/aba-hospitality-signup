@@ -381,7 +381,7 @@ test('approving applies the stored plan and a changed document is refused', () =
   const removed = aba.buildScheduleNotice_(person, { kind: 'removed', eventName: 'Happy Hour', oldWhen: 'December 1' });
   assert.match(removed.html, /cancelled\/removed from the schedule/);
   assert.match(removed.html, /Choose another event/);
-  assert.match(removed.html, /aba-hospitality-signup/);
+  assert.match(removed.html, /https:\/\/aba\.vanderwinn\.com\/hospitality\//);
 });
 
 test('reject and a newer scan retire the previous token', () => {
